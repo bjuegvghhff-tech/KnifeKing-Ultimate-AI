@@ -1,0 +1,12 @@
+package com.knifeking.ultimateai
+
+import android.graphics.Bitmap
+
+class GameVisionEngine {
+
+    private val targetDetector = TargetDetector()
+
+    fun analyzeFrame(bitmap: Bitmap): GameAnalysis {
+        return targetDetector.analyze(bitmap)
+    }
+}

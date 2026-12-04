@@ -1,8 +1,8 @@
+
 package com.knifeking.ultimateai
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class DetectedTarget(
@@ -14,69 +14,98 @@ data class DetectedTarget(
 
 data class GameAnalysis(
     val goldenTarget: DetectedTarget?,
+    val woodenTarget: DetectedTarget?,
     val redObstacles: Int,
-    val detectedGoldenPixels: Int
+    val detectedGoldenPixels: Int,
+    val detectedWoodPixels: Int
 )
 
 class TargetDetector {
 
     fun analyze(bitmap: Bitmap): GameAnalysis {
-        val width = bitmap.width
-        val height = bitmap.height
+        var goldCount = 0
+        var woodCount = 0
+        var redCount = 0
 
-        var goldenPixels = 0
-        var redPixels = 0
+        var goldX = 0.0
+        var goldY = 0.0
+        var woodX = 0.0
+        var woodY = 0.0
 
-        var sumX = 0.0
-        var sumY = 0.0
-
-        for (y in 0 until height step 2) {
-            for (x in 0 until width step 2) {
+        for (y in 0 until bitmap.height step 2) {
+            for (x in 0 until bitmap.width step 2) {
 
                 val pixel = bitmap.getPixel(x, y)
-
-                val red = Color.red(pixel)
-                val green = Color.green(pixel)
-                val blue = Color.blue(pixel)
+                val r = Color.red(pixel)
+                val g = Color.green(pixel)
+                val b = Color.blue(pixel)
 
                 val isGold =
-                    red > 180 &&
-                    green > 110 &&
-                    blue < 120 &&
-                    red > green
+                    r > 170 &&
+                    g > 100 &&
+                    b < 130 &&
+                    r > g * 1.15
+
+                val isWood =
+                    r in 75..190 &&
+                    g in 35..140 &&
+                    b < 105 &&
+                    r > g * 1.15 &&
+                    g > b * 1.1
 
                 val isRed =
-                    red > 150 &&
-                    green < 100 &&
-                    blue < 110
+                    r > 150 &&
+                    g < 100 &&
+                    b < 110
 
                 if (isGold) {
-                    goldenPixels++
-                    sumX += x
-                    sumY += y
+                    goldCount++
+                    goldX += x
+                    goldY += y
+                }
+
+                if (isWood) {
+                    woodCount++
+                    woodX += x
+                    woodY += y
                 }
 
                 if (isRed) {
-                    redPixels++
+                    redCount++
                 }
             }
         }
 
-        val target = if (goldenPixels > 100) {
-            DetectedTarget(
-                centerX = (sumX / goldenPixels).toFloat(),
-                centerY = (sumY / goldenPixels).toFloat(),
-                radius = sqrt(goldenPixels.toFloat() / 3.14f) * 2f,
-                confidence = 0.5f
-            )
-        } else {
-            null
-        }
+        val goldTarget = createTarget(
+            goldCount, goldX, goldY
+        )
+
+        val woodTarget = createTarget(
+            woodCount, woodX, woodY
+        )
 
         return GameAnalysis(
-            goldenTarget = target,
-            redObstacles = redPixels,
-            detectedGoldenPixels = goldenPixels
+            goldenTarget = goldTarget,
+            woodenTarget = woodTarget,
+            redObstacles = redCount,
+            detectedGoldenPixels = goldCount,
+            detectedWoodPixels = woodCount
+        )
+    }
+
+    private fun createTarget(
+        count: Int,
+        sumX: Double,
+        sumY: Double
+    ): DetectedTarget? {
+
+        if (count < 30) return null
+
+        return DetectedTarget(
+            centerX = (sumX / count).toFloat(),
+            centerY = (sumY / count).toFloat(),
+            radius = sqrt(count.toFloat() / 3.14f) * 2f,
+            confidence = (count / 500f).coerceIn(0f, 1f)
         )
     }
 }
